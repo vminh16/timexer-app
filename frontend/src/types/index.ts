@@ -1,64 +1,63 @@
-export type ApplianceIcon = 'washer' | 'scooter' | 'heater' | 'custom'
+export interface WhatIf {
+  wind: number // times the forecast wind
+  rain: number // mm added to every coming hour
+  dust: number // times the past week's PM2.5
+}
 
-export interface Appliance {
+export interface WeatherHour {
+  temperature: number
+  rain: number
+  wind: number
+}
+
+export interface Prediction {
+  source: 'live' | 'replay'
+  last: string
+  preliminary: boolean
+  past: (number | null)[]
+  pred: number[]
+  weather: WeatherHour[]
+  mean: number
+  unchanged: number
+  warn: boolean
+  cut: number
+  run: number
+  inputHash: string
+  ms: number
+  device: string
+  parameters: number
+}
+
+export interface Demo {
+  trainedBefore: string
+  hours: string[]
+}
+
+export interface RunLog {
+  run: number
+  time: string
+  what: string
+  inputHash: string
+  mean: number
+  ms: number
+}
+
+export interface Accuracy {
+  name: string
+  mae: number
+  missed: number
+  falseAlarm: number
+}
+
+export interface History {
+  limit: number
+  badDays: number
+  days: { date: string; mean: number; truth: number; warn: boolean }[]
+  table: Accuracy[]
+}
+
+export interface Activity {
   id: string
   name: string
-  powerKwh: number
-  isEnabled: boolean
-  icon: ApplianceIcon
-  durationHours: number
-  color: string
-}
-
-export interface SystemConfig {
-  inverterModel: string
-  inverterConnected: boolean
-  panelCapacityKwp: number
-  location: string
-  electricityPriceVnd: number
-}
-
-export interface HourlyForecastPoint {
-  hour: number
-  label: string
-  netLoad: number // Raw net load (positive = buy, negative = surplus)
-  buyKwh: number // For chart positive bar
-  surplusKwh: number // Positive value for chart negative bar (magnitude)
-  weatherIcon: 'sun' | 'sun-cloud' | 'cloud' | 'rain'
-  temperature: number
-  cloudCover: number
-  ghi: number
-  isInBestWindow: boolean
-}
-
-export interface ScheduledAppliance {
-  applianceId: string
-  name: string
-  startHour: number
-  endHour: number
-  powerKwh: number
-  savingsVnd: number
-}
-
-export interface ForecastAndDecisionResult {
-  dateStr: string
-  bestWindowStart: number
-  bestWindowEnd: number
-  totalSurplusKwh: number
-  hasEnoughSolar: boolean
-  warningMessage?: string
-  totalSavingsVnd: number
-  monthlyProjectedSavingsVnd: number
-  scheduledAppliances: ScheduledAppliance[]
-  hourlyPoints: HourlyForecastPoint[]
-  comparison: {
-    heuristicSavingsVnd: number
-    percentGain: number
-    avoidedCloudDrop: boolean
-  }
-  isLiveModel?: boolean
-  device?: string
-  inferenceTimeMs?: number
-  modelParameters?: number
-  scenarioUsed?: string
+  on: boolean
 }

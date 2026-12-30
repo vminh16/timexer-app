@@ -1,101 +1,43 @@
-# ⚡ TimeXer AI - Day-Ahead Solar Net-Load Forecasting & Smart Load Shifting
+# Hanoi Fine Dust
 
-An intelligent, full-stack mobile web application powered by Google DeepMind's **TimeXer** architecture. It forecasts tomorrow's 24-hour household solar net-load profile at 21:00 Day-Ahead and dynamically schedules heavy appliances (washer, e-scooter, water heater) into optimal solar surplus windows, preventing EVN peak electricity penalties.
+Forecasts tomorrow's hourly PM2.5 in Hanoi with TimeXer (THUML, NeurIPS 2024) and warns when the daily average is likely to pass 50 µg/m³.
 
----
+- **Replay real days:** Nov 2024 to Jan 2025, US Embassy station. Every replayed hour is a fresh model run. It uses separate weights (`pm25_demo.pt`) trained only on data before 1 Nov 2024.
+- **What if…?** Change the coming rain or wind, or the past week's dust, and the model runs again.
+- **Run log:** each run shows its number, input hash, result and time.
+- **Tomorrow (experimental):** input is CAMS and the Open-Meteo weather forecast. So far no better than assuming tomorrow equals today.
 
-## 📱 Key Features
+## Accuracy
 
-1. **Authentic Mobile Experience**:
-   - iPhone-inspired chassis with dynamic status bar (21:00 Day-Ahead reminder), in-app hamburger drawer (`☰`), and 3-dot step indicators.
-   - 100% unified English interface matching production specifications.
-2. **Interactive TimeXer Prediction**:
-   - Run live PyTorch inferences directly from the UI on Screen 1 (Setup) or Screen 2 (Forecast).
-   - Real-time AI Telemetry badge clearly indicating:
-     - `🟢 Live PyTorch (CUDA)` vs `🟡 Local Simulation (Mock)`
-     - Model parameter count (`1.71M params`)
-     - Inference latency in milliseconds (`~16ms - 30ms`)
-3. **Multi-Scenario AI Testing & Guardrails**:
-   - **☀️ High Solar Peak (#7200)**: Large solar generation (3.2+ kWh surplus), scheduling washer, e-scooter, and water heater to save up to 15,000+ VND/day.
-   - **⛅ Moderate Solar (#7000)**: Balanced rooftop generation (2.5 kWh surplus).
-   - **🌧️ Low Solar / Rainy (#6761 Guardrail Trigger)**: Minimal solar surplus (0.68 kWh < 1.0 kWh threshold). Triggers AI safety guardrail to pause shifting and protect user from drawing 3,460 VND/kWh peak grid electricity.
-   - **🌐 Live Hanoi Weather**: Real-time integration with Open-Meteo GHI and cloud cover forecast.
+Walk-forward test, Feb 2024 to Apr 2025, 358 days, 115 of them dusty. Daily mean absolute error in µg/m³: same as today 13.7, TimeXer 10.2, boosted trees 9.5.
 
----
-
-## 🏗️ Project Architecture
-
-```
-timexer-app/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI endpoints (/api/forecast, /api/status)
-│   │   ├── config.py            # Model parameters & paths
-│   │   ├── schemas.py           # Pydantic v2 schemas
-│   │   ├── engine/
-│   │   │   ├── model_runner.py  # PyTorch TimeXer inference pipeline on CUDA
-│   │   │   ├── decision.py      # Tier-2 5-step load shifting optimization
-│   │   │   └── weather.py       # Open-Meteo weather API client
-│   │   └── tests/               # Pytest suite (decision engine & API)
-│   ├── ai/                      # TimeXer model layers & utils
-│   ├── checkpoints/             # Trained PyTorch checkpoint (checkpoint.pth)
-│   ├── data/                    # Solar_Customer_1.csv dataset
-│   ├── Dockerfile
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/          # PhoneFrame, SetupScreen, ForecastScreen, SuggestionScreen
-│   │   ├── services/            # API client with automatic fallback
-│   │   └── types/               # TypeScript interfaces
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── Dockerfile
-├── docker-compose.yml
-├── run.sh                       # One-click launcher script
-└── README.md
-```
-
----
-
-## 🚀 Quick Start
-
-### Option 1: Native Runner (Recommended)
-
-Run both backend and frontend simultaneously with the provided script:
-```bash
-./run.sh
-```
-
-- **Frontend App**: [http://localhost:3000](http://localhost:3000)
-- **FastAPI Docs**: [http://localhost:8001/docs](http://localhost:8001/docs)
-
-### Option 2: Run Separately
-
-**Backend**:
-```bash
-cd backend
-PYTHONPATH=. python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8001
-```
-
-**Frontend**:
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Option 3: Docker Compose
+## Run
 
 ```bash
-docker compose up --build
+./run.sh          # app: http://localhost:3000, API: http://localhost:8001/docs
 ```
-
----
-
-## 🧪 Running Automated Tests
 
 ```bash
-cd backend
-pytest app/tests/
+cd backend && PYTHONPATH=. .venv/bin/python -m pytest app/tests
+cd frontend && npm run lint && npm run build
 ```
-All tests verify PyTorch checkpoint inference on CUDA and load-shifting logic.
+
+## Layout
+
+- `backend/app/engine/forecaster.py`: loads weights, prepares inputs, predicts.
+- `backend/app/engine/demo.py`: replay data; returns only what was known at that hour.
+- `backend/app/engine/live.py`: fetches live inputs.
+- `backend/checkpoints/`, `backend/data/`, `backend/app/tests/parity.json`: produced by the research repo.
+- `frontend/src/`: React, Tailwind, Recharts.
+
+## Update the model
+
+In the TimeXer repo, branch `pm25-hanoi`:
+
+```bash
+.venv/bin/python pm25_hanoi/fetch.py
+.venv/bin/python pm25_hanoi/train.py export ../timexer-app/backend
+.venv/bin/python pm25_hanoi/train.py demo ../timexer-app/backend
+```
+
+The earlier solar app is at commit `852e0ff`.
