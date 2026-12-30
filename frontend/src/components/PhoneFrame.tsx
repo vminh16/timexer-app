@@ -7,19 +7,24 @@ import {
   Sliders,
   BarChart3,
   Lightbulb,
-  Zap,
+  Wind,
   Info,
+  Target,
 } from 'lucide-react'
 
 interface PhoneFrameProps {
   children: React.ReactNode
-  currentStep: number // 1, 2, or 3
+  aside: React.ReactNode
+  currentStep: number // 1-3, or 4 for accuracy (menu only)
+  clock: string
   onStepChange: (step: number) => void
 }
 
 export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   children,
+  aside,
   currentStep,
+  clock,
   onStepChange,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -34,18 +39,20 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
       case 1:
         return 'Setup'
       case 2:
-        return 'Tomorrow'
+        return 'Forecast'
       case 3:
         return 'Suggestion'
+      case 4:
+        return 'Accuracy'
       default:
         return 'TimeXer'
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-0 sm:p-4 text-slate-900 select-none">
+    <div className="min-h-screen bg-slate-950 flex flex-col lg:flex-row lg:gap-10 items-center justify-center p-0 sm:p-4 text-slate-900">
       {/* Smartphone Container - Authentic Mobile Shell */}
-      <div className="relative w-full sm:w-[390px] h-screen sm:h-[844px] bg-white sm:rounded-[50px] shadow-[0_25px_70px_rgba(0,0,0,0.55),0_0_0_10px_#1e293b] overflow-hidden flex flex-col sm:border-[5px] sm:border-slate-800">
+      <div className="relative w-full sm:w-[390px] h-dvh sm:h-[844px] shrink-0 bg-white sm:rounded-[50px] shadow-[0_25px_70px_rgba(0,0,0,0.55),0_0_0_10px_#1e293b] overflow-hidden flex flex-col sm:border-[5px] sm:border-slate-800">
         
         {/* Dynamic Island / Speaker Notch (visible on desktop mockup) */}
         <div className="hidden sm:flex absolute top-2.5 left-1/2 -translate-x-1/2 w-28 h-4 bg-slate-900 rounded-full z-50 items-center justify-center">
@@ -53,9 +60,9 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           <div className="w-8 h-1 bg-slate-800 rounded-full" />
         </div>
 
-        {/* Top iOS/Android Status Bar (21:00) */}
+        {/* Status bar: shows the clock of the forecast, real or replayed */}
         <div className="pt-2 sm:pt-3.5 px-6 pb-1 flex justify-between items-center text-xs font-bold text-slate-900 z-40 bg-white/95 backdrop-blur-xs shrink-0">
-          <span className="font-semibold tracking-tight text-[13px]">21:00</span>
+          <span className="font-semibold tracking-tight text-[13px]">{clock}</span>
           <div className="flex items-center gap-1.5 opacity-85">
             <Wifi className="w-3.5 h-3.5" />
             <Battery className="w-4 h-4 fill-slate-900" />
@@ -68,7 +75,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
             <button
               onClick={() => setIsMenuOpen(true)}
               className="p-1.5 -ml-1 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-              aria-label="Open Navigation Menu"
+              aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -126,11 +133,11 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center text-white shadow-sm">
-                    <Zap className="w-4 h-4 fill-white" />
+                    <Wind className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 leading-none">TimeXer NetLoad</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Solar Smart Shifting</p>
+                    <h3 className="text-sm font-bold text-slate-900 leading-none">Hanoi Fine Dust</h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">PM2.5 forecasts by TimeXer</p>
                   </div>
                 </div>
                 <button
@@ -156,7 +163,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                   }`}
                 >
                   <Sliders className={`w-4 h-4 ${currentStep === 1 ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span>1. Setup & Appliances</span>
+                  <span>1. Setup</span>
                 </button>
 
                 <button
@@ -168,7 +175,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                   }`}
                 >
                   <BarChart3 className={`w-4 h-4 ${currentStep === 2 ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span>2. Tomorrow Forecast</span>
+                  <span>2. Forecast</span>
                 </button>
 
                 <button
@@ -180,7 +187,19 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                   }`}
                 >
                   <Lightbulb className={`w-4 h-4 ${currentStep === 3 ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span>3. Suggestion & Schedule</span>
+                  <span>3. Suggestion</span>
+                </button>
+
+                <button
+                  onClick={() => handleNavClick(4)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
+                    currentStep === 4
+                      ? 'bg-blue-50 text-blue-700 shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Target className={`w-4 h-4 ${currentStep === 4 ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <span>4. Accuracy</span>
                 </button>
               </div>
 
@@ -189,17 +208,15 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                 <div className="p-2.5 bg-slate-50 rounded-xl flex items-center gap-2 text-slate-600">
                   <Info className="w-4 h-4 text-sky-500 shrink-0" />
                   <p className="text-[11px] leading-tight">
-                    Inverter: <strong>Solarman · Connected</strong>
+                    Change any input and the model runs again on the server.
                   </p>
                 </div>
-                <p className="text-[10px] text-center text-slate-400">
-                  TimeXer Exogenous TS Model v1.0
-                </p>
               </div>
             </div>
           </div>
         )}
       </div>
+      {aside}
     </div>
   )
 }

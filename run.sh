@@ -5,7 +5,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$DIR"
 
 echo "=========================================================="
-echo "   ⚡ TimeXer AI - Day-Ahead Solar Net-Load App Runner"
+echo "   Hanoi PM2.5 - TimeXer app"
 echo "=========================================================="
 
 # Check node & python
@@ -35,9 +35,9 @@ FRONTEND_PID=$!
 trap "echo 'Stopping TimeXer App...'; kill $BACKEND_PID $FRONTEND_PID 2>/dev/null; exit 0" INT TERM
 
 echo ""
-echo "🚀 TimeXer App is running!"
-echo "📱 Mobile App UI:  http://localhost:3000"
-echo "📡 Backend API:    http://localhost:8001/docs"
+echo "App is running"
+echo "App:      http://localhost:3000"
+echo "API docs: http://localhost:8001/docs"
 echo "Press Ctrl+C to stop both servers."
 echo "=========================================================="
 

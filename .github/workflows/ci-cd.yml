@@ -37,15 +37,15 @@ jobs:
           grep -v -E '^torch([>=<~]|$)|^--extra-index-url' requirements.txt > reqs_ci.txt
           pip install -r reqs_ci.txt
 
-      - name: Verify model artifact (checkpoint + dataset)
+      - name: Verify model artifact (checkpoint + history)
         run: |
-          ls -lh checkpoints/checkpoint.pth data/Solar_Customer_1.csv
-          sha256sum checkpoints/checkpoint.pth
+          ls -lh checkpoints/pm25.pt checkpoints/pm25_demo.pt data/history.json data/demo.csv
+          sha256sum checkpoints/pm25.pt
 
       - name: Unit & API tests
-        run: python -m pytest app/tests/test_decision.py app/tests/test_api.py -v
+        run: python -m pytest app/tests/test_api.py -v
 
-      - name: Model quality gate (MAE, NaN, latency, guardrail)
+      - name: Model quality gate (MAE, parity with training, latency)
         run: python -m pytest app/tests/test_model_quality.py -v -s
 
   frontend-build:
@@ -77,17 +77,19 @@ jobs:
 
       - name: Run container and check the model is served
         run: |
-          docker run -d --name app -p 8000:8000 timexer-app:${{ github.sha }}
+          docker run -d --name app --memory 512m --memory-swap 512m -p 8000:8000 timexer-app:${{ github.sha }}
           for i in $(seq 1 30); do
             curl -sf localhost:8000/api/health && break || sleep 2
           done
           echo; echo "== /api/status =="
           curl -sf localhost:8000/api/status | tee status.json
           python3 -c "import json; s=json.load(open('status.json')); assert s['checkpoint_loaded'], s"
-          echo; echo "== /api/forecast =="
-          curl -sf -X POST localhost:8000/api/forecast -H 'Content-Type: application/json' \
-            -d '{"appliances":[{"id":"washer","name":"Washer","powerKwh":1.0}],"config":{},"scenarioId":"sunny"}' \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['hourlyPoints'])==24; print('window', d['bestWindowStart'], '-', d['bestWindowEnd'], '| surplus', d['totalSurplusKwh'], 'kWh | latency', d['inferenceTimeMs'], 'ms')"
+          echo; echo "== /api/predict =="
+          curl -sf -H 'content-type: application/json' -d '{"at":"2024-12-09T20:00"}' localhost:8000/api/predict \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); assert abs(d['mean']-82.7)<0.5, d; print('mean', d['mean'], 'ms', d['ms'])"
+          echo; echo "== /api/history =="
+          curl -sf localhost:8000/api/history \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['days'])>300; print('history days', len(d['days']))"
 
       - name: Container logs
         if: always()
@@ -121,6 +123,7 @@ jobs:
         run: |
           curl -sf "${{ vars.RENDER_APP_URL }}/api/status" | tee status.json; echo
           python3 -c "import json; assert json.load(open('status.json'))['checkpoint_loaded']"
-          curl -sf -X POST "${{ vars.RENDER_APP_URL }}/api/forecast" -H 'Content-Type: application/json' \
-            -d '{"appliances":[{"id":"washer","name":"Washer","powerKwh":1.0}],"config":{},"scenarioId":"sunny"}' \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['hourlyPoints'])==24; print('OK: 24h forecast, latency', d['inferenceTimeMs'], 'ms')"
+          curl -sf -H 'content-type: application/json' -d '{"at":"2024-12-09T20:00"}' "${{ vars.RENDER_APP_URL }}/api/predict" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); assert abs(d['mean']-82.7)<0.5, d; print('mean', d['mean'], 'ms', d['ms'])"
+          curl -sf "${{ vars.RENDER_APP_URL }}/api/history" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['days'])>300; print('history days', len(d['days']))"
