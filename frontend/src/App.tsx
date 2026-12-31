@@ -102,6 +102,8 @@ export default function App() {
   }
 
   const chooseSource = (when: string | null) => {
+    latest.current++ // drop a run still on its way for the old choice
+    setBusy(false)
     setAt(when)
     setNow(null)
   }
