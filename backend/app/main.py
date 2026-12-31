@@ -27,7 +27,7 @@ demo = Demo(demo_forecaster.ckpt["trained_before"])
 with open(HISTORY_PATH) as f:
     history = json.load(f)
 runs = itertools.count(1)
-live: dict = {"at": 0.0, "day": None, "inputs": None}
+live: dict = {"at": 0.0, "period": None, "inputs": None}
 live_lock = asyncio.Lock()
 
 
@@ -46,11 +46,18 @@ async def get_status():
 async def live_inputs(now: pd.Timestamp):
     """Upstream data is cached; the model still runs on every request."""
     async with live_lock:  # one upstream call at a time, however many visitors
-        if live["day"] != now.date() or time.monotonic() - live["at"] > LIVE_CACHE_SECONDS:
-            last, cams, weather = await fetch_inputs(now)
-            if not np.isfinite(cams).all() or not np.isfinite(weather.values).all():
-                raise ValueError("gaps in the live data")
-            live.update(at=time.monotonic(), day=now.date(), inputs=(last, forecaster.rescale_cams(cams), weather))
+        period = (now.date(), now.hour >= 21)  # before 21:00 the last input hours are themselves forecasts
+        if live["period"] != period or time.monotonic() - live["at"] > LIVE_CACHE_SECONDS:
+            try:
+                last, cams, weather = await fetch_inputs(now)
+                if not np.isfinite(cams).all() or not np.isfinite(weather.values).all():
+                    raise ValueError("gaps in the live data")
+                live.update(period=period, inputs=(last, forecaster.rescale_cams(cams), weather))
+            except Exception:
+                if live["period"] != period:
+                    raise
+                log.exception("live data failed, keeping the copy from this period")
+            live["at"] = time.monotonic()
         return live["inputs"]
 
 

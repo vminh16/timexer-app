@@ -1,3 +1,6 @@
+import asyncio
+
+import httpx
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.config import PRED_LEN, SEQ_LEN
-from app.engine.live import WEATHER
+from app.engine.live import WEATHER, _hourly
 
 client = TestClient(main.app)
 AT = "2024-11-25T20:00"
@@ -31,7 +34,7 @@ def fake_live(calls, gap=False):
 
 @pytest.fixture(autouse=True)
 def empty_cache():
-    main.live.update(at=0.0, day=None, inputs=None)
+    main.live.update(at=0.0, period=None, inputs=None)
 
 
 def test_status():
@@ -72,6 +75,11 @@ def test_live_is_for_tomorrow_and_fetches_once(monkeypatch):
     assert a["source"] == "live" and a["last"][:10] == str(calls[0].date()) and a["last"].endswith("20:00")
     assert len(calls) == 1 and b["run"] > a["run"]
 
+    day = pd.Timestamp("2026-01-05")
+    for hour, fetches in ((20.9, 2), (21.1, 3), (21.2, 3)):  # data fetched before 21:00 is not reused after it
+        asyncio.run(main.live_inputs(day + pd.Timedelta(hours=hour)))
+        assert len(calls) == fetches
+
 
 def test_live_refuses_bad_data(monkeypatch):
     async def broken(now):
@@ -81,6 +89,31 @@ def test_live_refuses_bad_data(monkeypatch):
         monkeypatch.setattr(main, "fetch_inputs", fetch)
         r = client.post("/api/predict", json={})
         assert r.status_code == 503 and "secret" not in r.text
+
+    now = pd.Timestamp("2026-01-05 21:30")
+    monkeypatch.setattr(main, "fetch_inputs", fake_live([]))
+    good = asyncio.run(main.live_inputs(now))
+    main.live["at"] = -1e9  # expired, and the source is down: keep the good copy
+    monkeypatch.setattr(main, "fetch_inputs", broken)
+    assert asyncio.run(main.live_inputs(now)) is good
+
+
+def test_live_retries_a_refused_call(monkeypatch):
+    seen = []
+
+    def answer(request):
+        seen.append(request)
+        return httpx.Response(429 if len(seen) == 1 else 200, json={"hourly": {"time": ["2026-01-05T00:00"], "pm2_5": [40]}})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await _hourly(client, "https://example.org", ["pm2_5"])
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr("app.engine.live.asyncio.sleep", no_wait)
+    assert asyncio.run(go())["pm2_5"].tolist() == [40.0] and len(seen) == 2
 
 
 def test_history():
